@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>內部資料文案生成</title>
+
+  <!-- iOS PWA 全螢幕與主畫面設定 -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="文案生成">
+  <meta name="theme-color" content="#2563eb">
+
+  <!-- 內嵌 SVG 轉 Base64 作為主畫面 App 圖示，無需額外圖檔即可顯示 -->
+  <link rel="apple-touch-icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxODAiIGhlaWdodD0iMTgwIiB2aWV3Qm94PSIwIDAgMTgwIDE4MCI+PHJlY3Qgd2lkdGg9IjE4MCIgaGVpZ2h0PSIxODAiIGZpbGw9IiMyNTYzZWIiLz48dGV4dCB4PSI5MCIgeT0iMTEwIiBmb250LWZhbWlseT0iLXapple-system, sans-serifIiBmb250LXNpemU9IjY0IiBmb250LXdlaWdodD0iYm9sZCIgZmlsbD0iI2ZmZmZmZiIgdGV4dC1hbmNob3I9Im1pZGRsZSI+文案</text></svg>">
+
+  <style>
+    /* 基礎重置與 iOS 觸控優化 */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    :root {
+      --bg-gray-50: #f9fafb;
+      --bg-gray-100: #f3f4f6;
+      --bg-gray-200: #e5e7eb;
+      --blue-50: #eff6ff;
+      --blue-400: #60a5fa;
+      --blue-600: #2563eb;
+      --blue-700: #1d4ed8;
+      --text-gray-400: #9ca3af;
+      --text-gray-500: #6b7280;
+      --text-gray-600: #4b5563;
+      --text-gray-700: #374151;
+      --border-gray-200: #e5e7eb;
+      --border-gray-300: #d1d5db;
+      --red-500: #ef4444;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Heiti TC", "Microsoft JhengHei", sans-serif;
+      background-color: var(--bg-gray-100);
+      min-height: 100vh;
+      color: #111827;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    .app-container {
+      max-width: 32rem;
+      margin: 0 auto;
+      background-color: #ffffff;
+      min-height: 100vh;
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+      position: relative;
+    }
+
+    /* 頂部標題列：適配 iPhone 瀏海與動態島 (Safe Area Top) */
+    .header {
+      background-color: var(--blue-600);
+      color: #ffffff;
+      padding: calc(1rem + var(--safe-top)) 1rem 1rem 1rem;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    .header h1 {
+      font-size: 1.125rem;
+      font-weight: 700;
+      line-height: 1.5rem;
+    }
+
+    /* 即時總計列 */
+    .summary-bar {
+      background-color: var(--blue-50);
+      border-bottom: 1px solid var(--border-gray-200);
+      padding: 0.75rem 1rem;
+      position: sticky;
+      top: calc(3.5rem + var(--safe-top));
+      z-index: 10;
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.9375rem;
+      font-weight: 500;
+    }
+
+    .summary-value {
+      color: var(--blue-700);
+      font-weight: 700;
+    }
+
+    /* 主內容區 */
+    .main-content {
+      padding: 1rem 1rem calc(6.5rem + var(--safe-bottom)) 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+
+    /* 卡片區塊 */
+    .card {
+      border: 1px solid var(--border-gray-200);
+      border-radius: 0.75rem;
+      padding: 1rem;
+      background-color: #ffffff;
+      box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1rem;
+    }
+
+    .card-title {
+      font-size: 0.9375rem;
+      font-weight: 600;
+      color: var(--text-gray-700);
+    }
+
+    .btn-delete {
+      background: none;
+      border: none;
+      color: var(--red-500);
+      font-size: 0.9375rem;
+      padding: 0.25rem 0.5rem;
+      cursor: pointer;
+    }
+
+    .form-group {
+      margin-bottom: 1rem;
+    }
+
+    .form-label {
+      display: block;
+      font-size: 0.875rem;
+      color: var(--text-gray-600);
+      margin-bottom: 0.375rem;
+    }
+
+    /* 表單元素：字體強制設為 16px (1rem)，防止 iOS Safari 點擊時自動放大畫面 */
+    input[type="number"],
+    input[type="text"],
+    select,
+    textarea {
+      font-size: 16px !important;
+      font-family: inherit;
+      color: #111827;
+      background-color: #ffffff;
+      border: 1px solid var(--border-gray-300);
+      border-radius: 0.5rem;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    input[type="number"]:focus,
+    input[type="text"]:focus,
+    select:focus,
+    textarea:focus {
+      border-color: var(--blue-600);
+    }
+
+    .select-full {
+      width: 100%;
+      padding: 0.625rem 0.75rem;
+    }
+
+    /* 宗數控制列 */
+    .counter-row {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .btn-counter {
+      width: 2.75rem;
+      height: 2.75rem;
+      border-radius: 0.5rem;
+      background-color: var(--bg-gray-200);
+      border: none;
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: #111827;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .btn-counter:active {
+      background-color: #d1d5db;
+    }
+
+    .input-count {
+      width: 5rem;
+      text-align: center;
+      padding: 0.5rem;
+      font-weight: 600;
+    }
+
+    .unit-text {
+      font-size: 0.9375rem;
+      color: var(--text-gray-500);
+    }
+
+    /* 各宗明細區塊 */
+    .amounts-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.875rem;
+    }
+
+    .amount-item {
+      background-color: var(--bg-gray-50);
+      border-radius: 0.5rem;
+      padding: 0.75rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .amount-item-title {
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: var(--text-gray-600);
+    }
+
+    .amount-input-row {
+      display: flex;
+      gap: 0.5rem;
+    }
+
+    .currency-input-wrapper {
+      position: relative;
+      flex: 1;
+    }
+
+    .currency-symbol {
+      position: absolute;
+      left: 0.75rem;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-gray-400);
+      font-size: 16px;
+      pointer-events: none;
+    }
+
+    .input-money {
+      width: 100%;
+      padding: 0.5rem 0.75rem 0.5rem 1.75rem;
+    }
+
+    .select-currency {
+      width: 6.75rem;
+      padding: 0.5rem;
+    }
+
+    .input-note {
+      width: 100%;
+      padding: 0.5rem 0.75rem;
+    }
+
+    /* 新增按鈕 */
+    .btn-add-group {
+      width: 100%;
+      border: 2px dashed var(--blue-400);
+      background-color: transparent;
+      color: var(--blue-600);
+      border-radius: 0.75rem;
+      padding: 0.875rem;
+      font-size: 0.9375rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-add-group:active {
+      background-color: var(--blue-50);
+    }
+
+    /* 底部固定按鈕列：適配 iPhone 底部虛擬橫條 (Safe Area Bottom) */
+    .footer-bar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      max-width: 32rem;
+      margin: 0 auto;
+      padding: 0.75rem 1rem calc(0.75rem + var(--safe-bottom)) 1rem;
+      background-color: #ffffff;
+      border-top: 1px solid var(--border-gray-200);
+      z-index: 30;
+    }
+
+    .btn-primary {
+      width: 100%;
+      background-color: var(--blue-600);
+      color: #ffffff;
+      border: none;
+      border-radius: 0.75rem;
+      padding: 0.875rem;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-primary:active {
+      background-color: var(--blue-700);
+    }
+
+    /* 彈窗結果 (Modal) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background-color: rgba(0, 0, 0, 0.5);
+      z-index: 50;
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+    }
+
+    .modal-backdrop.active {
+      display: flex;
+    }
+
+    @media (min-width: 640px) {
+      .modal-backdrop {
+        align-items: center;
+      }
+    }
+
+    .modal-content {
+      background-color: #ffffff;
+      width: 100%;
+      max-width: 32rem;
+      border-top-left-radius: 1rem;
+      border-top-right-radius: 1rem;
+      padding: 1.25rem 1.25rem calc(1.25rem + var(--safe-bottom)) 1.25rem;
+      max-height: 85vh;
+      overflow-y: auto;
+    }
+
+    @media (min-width: 640px) {
+      .modal-content {
+        border-radius: 1rem;
+        padding-bottom: 1.25rem;
+      }
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 0.75rem;
+    }
+
+    .modal-title {
+      font-weight: 700;
+      font-size: 1.125rem;
+    }
+
+    .btn-close {
+      background: none;
+      border: none;
+      color: var(--text-gray-500);
+      font-size: 1.75rem;
+      line-height: 1;
+      cursor: pointer;
+      padding: 0 0.25rem;
+    }
+
+    .result-textarea {
+      width: 100%;
+      padding: 0.75rem;
+      margin-bottom: 1rem;
+      resize: none;
+      line-height: 1.5;
+    }
+
+    /* 隱藏數字輸入框上下箭頭 */
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+
+    /* 離線提示小標籤 */
+    .offline-badge {
+      font-size: 0.75rem;
+      background-color: rgba(255, 255, 255, 0.2);
+      padding: 0.125rem 0.5rem;
+      border-radius: 9999px;
+      font-weight: 400;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-container">
+    <!-- 標題 -->
+    <div class="header" style="display: flex; justify-content: space-between; align-items: center;">
+      <h1>內部資料文案生成</h1>
+      <span id="offlineStatus" class="offline-badge">離線可用</span>
+    </div>
+
+    <!-- 即時總計 -->
+    <div class="summary-bar">
+      <div>總宗數：<span id="totalCount" class="summary-value">0</span> 宗</div>
+      <div>總金額：<span id="totalAmountText" class="summary-value">$0</span></div>
+    </div>
+
+    <!-- 表單列表容器 -->
+    <div class="main-content">
+      <div id="groupsContainer" style="display: flex; flex-direction: column; gap: 1.25rem;"></div>
+
+      <button type="button" id="btnAddGroup" class="btn-add-group">
+        ＋ 新增案件類型
+      </button>
+    </div>
+
+    <!-- 底部按鈕 -->
+    <div class="footer-bar">
+      <button type="button" id="btnGenerate" class="btn-primary">
+        產生標準文案
+      </button>
+    </div>
+
+    <!-- 文案結果彈窗 -->
+    <div id="resultModal" class="modal-backdrop">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 class="modal-title">產生的標準文案</h2>
+          <button type="button" id="btnCloseModal" class="btn-close">×</button>
+        </div>
+        <textarea id="resultTextarea" rows="13" class="result-textarea" readonly></textarea>
+        <button type="button" id="btnCopy" class="btn-primary">
+          複製文案
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 原生零依賴 JavaScript：完全無需外部網路 CDN 即可執行 -->
+  <script>
+    const CASE_TYPES = [
+      "公檢法電詐", "假客服電詐", "猜猜我是誰", "訂貨詐騙", "網戀詐騙",
+      "投資詐騙", "網購詐騙", "門票詐騙", "裸聊勒索", "釣魚詐騙"
+    ];
+
+    const CURRENCIES = ["澳門元", "港幣", "人民幣", "美元", "歐元"];
+
+    let groups = [];
+
+    function createEmptyGroup() {
+      return {
+        id: Date.now() + Math.random(),
+        type: "",
+        count: 1,
+        amounts: [{ value: "", currency: "澳門元", note: "" }]
+      };
+    }
+
+    function hasAmount(item) {
+      return item.value !== null && item.value !== "" && !isNaN(item.value) && Number(item.value) > 0;
+    }
+
+    function updateSummary() {
+      const totalCount = groups.reduce((sum, g) => sum + (Number(g.count) || 0), 0);
+      const totalAmount = groups.reduce((sum, g) => {
+        return sum + g.amounts.reduce((s, item) => s + (Number(item.value) || 0), 0);
+      }, 0);
+
+      document.getElementById("totalCount").textContent = totalCount;
+      document.getElementById("totalAmountText").textContent = "$" + totalAmount.toLocaleString();
+    }
+
+    function renderGroups() {
+      const container = document.getElementById("groupsContainer");
+      container.innerHTML = "";
+
+      groups.forEach((group, gIndex) => {
+        const card = document.createElement("div");
+        card.className = "card";
+
+        // 卡片標頭
+        const cardHeader = document.createElement("div");
+        cardHeader.className = "card-header";
+        cardHeader.innerHTML = `
+          <span class="card-title">案件類型 ${gIndex + 1}</span>
+          <button type="button" class="btn-delete" data-action="remove" data-gindex="${gIndex}">刪除</button>
+        `;
+        card.appendChild(cardHeader);
+
+        // 1. 選擇案件類型
+        const typeGroup = document.createElement("div");
+        typeGroup.className = "form-group";
+        let typeOptions = `<option value="">請選擇案件類型</option>`;
+        CASE_TYPES.forEach(t => {
+          typeOptions += `<option value="${t}" ${group.type === t ? "selected" : ""}>${t}</option>`;
+        });
+        typeGroup.innerHTML = `
+          <label class="form-label">1. 選擇案件類型</label>
+          <select class="select-full" data-action="type" data-gindex="${gIndex}">${typeOptions}</select>
+        `;
+        card.appendChild(typeGroup);
+
+        // 若已選擇案件類型，顯示宗數與金額欄位
+        if (group.type) {
+          // 2. 選擇宗數
+          const countGroup = document.createElement("div");
+          countGroup.className = "form-group";
+          countGroup.innerHTML = `
+            <label class="form-label">2. 選擇宗數</label>
+            <div class="counter-row">
+              <button type="button" class="btn-counter" data-action="dec" data-gindex="${gIndex}">−</button>
+              <input type="number" inputmode="numeric" pattern="[0-9]*" class="input-count" min="1" max="50" value="${group.count}" data-action="countInput" data-gindex="${gIndex}">
+              <button type="button" class="btn-counter" data-action="inc" data-gindex="${gIndex}">＋</button>
+              <span class="unit-text">宗</span>
+            </div>
+          `;
+          card.appendChild(countGroup);
+
+          // 3. 各宗金額 + 貨幣 + 備註
+          if (group.count > 0) {
+            const amountsWrapper = document.createElement("div");
+            amountsWrapper.className = "amounts-list";
+            amountsWrapper.innerHTML = `<label class="form-label" style="margin-bottom:0;">3. 輸入各宗金額與備註</label>`;
+
+            group.amounts.forEach((item, aIndex) => {
+              const itemDiv = document.createElement("div");
+              itemDiv.className = "amount-item";
+
+              let currencyOptions = "";
+              CURRENCIES.forEach(c => {
+                currencyOptions += `<option value="${c}" ${item.currency === c ? "selected" : ""}>${c}</option>`;
+              });
+
+              itemDiv.innerHTML = `
+                <div class="amount-item-title">第 ${aIndex + 1} 宗</div>
+                <div class="amount-input-row">
+                  <div class="currency-input-wrapper">
+                    <span class="currency-symbol">$</span>
+                    <input type="number" inputmode="decimal" class="input-money" placeholder="金額（空白視為無損失）" value="${item.value}" data-action="amount" data-gindex="${gIndex}" data-aindex="${aIndex}">
+                  </div>
+                  <select class="select-currency" data-action="currency" data-gindex="${gIndex}" data-aindex="${aIndex}">
+                    ${currencyOptions}
+                  </select>
+                </div>
+                <input type="text" class="input-note" placeholder="備註（選填）" value="${escapeHtml(item.note)}" data-action="note" data-gindex="${gIndex}" data-aindex="${aIndex}">
+              `;
+              amountsWrapper.appendChild(itemDiv);
+            });
+
+            card.appendChild(amountsWrapper);
+          }
+        }
+
+        container.appendChild(card);
+      });
+
+      updateSummary();
+    }
+
+    function escapeHtml(str) {
+      if (!str) return "";
+      return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    function syncAmountsLength(gIndex) {
+      const group = groups[gIndex];
+      const count = Number(group.count) || 1;
+      const current = group.amounts.length;
+      if (count > current) {
+        for (let i = current; i < count; i++) {
+          group.amounts.push({ value: "", currency: "澳門元", note: "" });
+        }
+      } else if (count < current) {
+        group.amounts = group.amounts.slice(0, count);
+      }
+    }
+
+    // 事件委派處理所有表單互動
+    document.getElementById("groupsContainer").addEventListener("click", (e) => {
+      const target = e.target;
+      const action = target.dataset.action;
+      if (!action) return;
+      const gIndex = Number(target.dataset.gindex);
+
+      if (action === "remove") {
+        groups.splice(gIndex, 1);
+        if (groups.length === 0) groups.push(createEmptyGroup());
+        renderGroups();
+      } else if (action === "dec") {
+        let newCount = (Number(groups[gIndex].count) || 1) - 1;
+        groups[gIndex].count = Math.max(1, newCount);
+        syncAmountsLength(gIndex);
+        renderGroups();
+      } else if (action === "inc") {
+        let newCount = (Number(groups[gIndex].count) || 1) + 1;
+        groups[gIndex].count = Math.min(50, newCount);
+        syncAmountsLength(gIndex);
+        renderGroups();
+      }
+    });
+
+    document.getElementById("groupsContainer").addEventListener("change", (e) => {
+      const target = e.target;
+      const action = target.dataset.action;
+      if (!action) return;
+      const gIndex = Number(target.dataset.gindex);
+      const aIndex = Number(target.dataset.aindex);
+
+      if (action === "type") {
+        groups[gIndex].type = target.value;
+        syncAmountsLength(gIndex);
+        renderGroups();
+      } else if (action === "currency") {
+        groups[gIndex].amounts[aIndex].currency = target.value;
+      }
+    });
+
+    document.getElementById("groupsContainer").addEventListener("input", (e) => {
+      const target = e.target;
+      const action = target.dataset.action;
+      if (!action) return;
+      const gIndex = Number(target.dataset.gindex);
+      const aIndex = Number(target.dataset.aindex);
+
+      if (action === "countInput") {
+        let val = parseInt(target.value, 10);
+        if (!isNaN(val)) {
+          val = Math.max(1, Math.min(50, val));
+          groups[gIndex].count = val;
+          syncAmountsLength(gIndex);
+          renderGroups();
+        }
+      } else if (action === "amount") {
+        groups[gIndex].amounts[aIndex].value = target.value;
+        updateSummary();
+      } else if (action === "note") {
+        groups[gIndex].amounts[aIndex].note = target.value;
+      }
+    });
+
+    // 新增案件類型
+    document.getElementById("btnAddGroup").addEventListener("click", () => {
+      groups.push(createEmptyGroup());
+      renderGroups();
+    });
+
+    // 產生標準文案
+    document.getElementById("btnGenerate").addEventListener("click", () => {
+      let lines = [];
+      let hasData = false;
+
+      groups.forEach(g => {
+        if (!g.type || !g.count) return;
+        const items = g.amounts;
+        if (items.length === 0) return;
+
+        hasData = true;
+        const count = items.length;
+
+        if (count === 1) {
+          const item = items[0];
+          let line = `【${g.type}】1 宗，`;
+          if (hasAmount(item)) {
+            line += `金額 $${Number(item.value).toLocaleString()} ${item.currency}`;
+          } else {
+            line += `沒有損失`;
+          }
+          if (item.note) line += `（${item.note}）`;
+          lines.push(line);
+        } else {
+          const subtotal = items.reduce((s, item) => s + (hasAmount(item) ? Number(item.value) : 0), 0);
+          lines.push(`【${g.type}】共 ${count} 宗，金額合計 $${subtotal.toLocaleString()}`);
+
+          items.forEach((item, i) => {
+            let detail = `　• 第 ${i + 1} 宗：`;
+            if (hasAmount(item)) {
+              detail += `$${Number(item.value).toLocaleString()} ${item.currency}`;
+            } else {
+              detail += `沒有損失`;
+            }
+            if (item.note) detail += `（${item.note}）`;
+            lines.push(detail);
+          });
+        }
+        lines.push("");
+      });
+
+      const totalCount = groups.reduce((sum, g) => sum + (Number(g.count) || 0), 0);
+      const totalLoss = groups.reduce((sum, g) => {
+        return sum + g.amounts.reduce((s, item) => s + (hasAmount(item) ? Number(item.value) : 0), 0);
+      }, 0);
+
+      const textarea = document.getElementById("resultTextarea");
+      if (!hasData) {
+        textarea.value = "請先選擇案件類型並設定宗數。";
+      } else {
+        textarea.value = `茲就近期受理之詐騙案件統計如下：
+總計：${totalCount} 宗，總損失金額：$${totalLoss.toLocaleString()}
+
+${lines.join("
+")}此致`;
+      }
+
+      document.getElementById("resultModal").classList.add("active");
+    });
+
+    // 關閉彈窗
+    document.getElementById("btnCloseModal").addEventListener("click", () => {
+      document.getElementById("resultModal").classList.remove("active");
+    });
+
+    document.getElementById("resultModal").addEventListener("click", (e) => {
+      if (e.target.id === "resultModal") {
+        document.getElementById("resultModal").classList.remove("active");
+      }
+    });
+
+    // 複製文案 (相容 iOS Safari 剪貼簿權限)
+    document.getElementById("btnCopy").addEventListener("click", async () => {
+      const textarea = document.getElementById("resultTextarea");
+      const text = textarea.value;
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(text);
+        } else {
+          textarea.select();
+          textarea.setSelectionRange(0, 99999);
+          document.execCommand("copy");
+        }
+        alert("文案已複製到剪貼簿");
+      } catch (err) {
+        textarea.select();
+        textarea.setSelectionRange(0, 99999);
+        document.execCommand("copy");
+        alert("文案已複製到剪貼簿");
+      }
+    });
+
+    // 註冊內聯 Service Worker 以支援 iOS PWA 完全離線快取
+    if ("serviceWorker" in navigator) {
+      const swCode = `
+        const CACHE_NAME = 'copygen-offline-v1';
+        self.addEventListener('install', (event) => {
+          self.skipWaiting();
+          event.waitUntil(
+            caches.open(CACHE_NAME).then((cache) => {
+              return cache.addAll([self.location.href]);
+            }).catch(() => {})
+          );
+        });
+        self.addEventListener('activate', (event) => {
+          event.waitUntil(self.clients.claim());
+        });
+        self.addEventListener('fetch', (event) => {
+          event.respondWith(
+            caches.match(event.request).then((response) => {
+              return response || fetch(event.request).then((fetchRes) => {
+                return caches.open(CACHE_NAME).then((cache) => {
+                  if (event.request.method === 'GET') {
+                    cache.put(event.request, fetchRes.clone());
+                  }
+                  return fetchRes;
+                });
+              });
+            }).catch(() => caches.match(self.location.href))
+          );
+        });
+      `;
+      try {
+        const blob = new Blob([swCode], { type: "application/javascript" });
+        const swUrl = URL.createObjectURL(blob);
+        navigator.serviceWorker.register(swUrl).catch(() => {});
+      } catch (e) {}
+    }
+
+    // 網路狀態指示
+    function updateOnlineStatus() {
+      const badge = document.getElementById("offlineStatus");
+      badge.textContent = navigator.onLine ? "已就緒 (支援離線)" : "離線模式運作中";
+    }
+    window.addEventListener("online", updateOnlineStatus);
+    window.addEventListener("offline", updateOnlineStatus);
+
+    // 初始化
+    groups.push(createEmptyGroup());
+    renderGroups();
+    updateOnlineStatus();
+  </script>
+</body>
+</html>
