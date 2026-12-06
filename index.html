@@ -1,0 +1,930 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>後勤案發情況</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  <style>
+    :root {
+      --primary: #1677ff;
+      --primary-dark: #0958d9;
+      --accent-orange: #ff5a00;
+      --surface: #ffffff;
+      --bg: #f4f6f9;
+      --text: #111827;
+      --text-secondary: #6b7280;
+      --border: #e5e7eb;
+      --radius: 12px;
+      --radius-sm: 8px;
+    }
+
+    * {
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "PingFang TC", "Noto Sans TC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      overscroll-behavior-y: none;
+      margin: 0;
+    }
+
+    [x-cloak] { display: none !important; }
+
+    /* 隱藏數字輸入的上下箭頭 */
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type=number] {
+      -moz-appearance: textfield;
+    }
+
+    /* 頂部藍色導覽列 */
+    .top-nav {
+      background: linear-gradient(180deg, #1b78ff 0%, #1466e8 100%);
+      color: #ffffff;
+      padding: 0.95rem 1rem 1.8rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: relative;
+    }
+
+    .nav-back-btn {
+      width: 2rem;
+      height: 2rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 9999px;
+      background: transparent;
+      color: #ffffff;
+      border: none;
+      cursor: pointer;
+    }
+    .nav-back-btn:active {
+      background: rgba(255, 255, 255, 0.16);
+    }
+
+    .info-pill-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      background: rgba(255, 255, 255, 0.22);
+      color: #ffffff;
+      font-size: 0.8rem;
+      font-weight: 500;
+      padding: 0.3rem 0.65rem;
+      border-radius: 9999px;
+      border: none;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+    .info-pill-btn:active {
+      background: rgba(255, 255, 255, 0.35);
+    }
+
+    /* 總計雙欄卡片（重疊於頂部藍底下方） */
+    .summary-card {
+      background: var(--surface);
+      border-radius: var(--radius);
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.07);
+      margin: -1.15rem 0.85rem 0.85rem;
+      padding: 1rem 0.5rem;
+      display: grid;
+      grid-template-columns: 1fr 1px 1fr;
+      align-items: center;
+      position: relative;
+      z-index: 10;
+    }
+
+    .summary-divider {
+      height: 3.2rem;
+      background: #e5e7eb;
+    }
+
+    .summary-num-orange {
+      color: var(--accent-orange);
+      font-weight: 700;
+      line-height: 1.1;
+      letter-spacing: -0.02em;
+    }
+
+    /* 主內容卡片 */
+    .section-card {
+      background: var(--surface);
+      border-radius: var(--radius);
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+      padding: 1rem;
+      margin: 0 0.85rem 0.85rem;
+    }
+
+    .badge-num {
+      width: 1.35rem;
+      height: 1.35rem;
+      border-radius: 9999px;
+      background: var(--primary);
+      color: #ffffff;
+      font-size: 0.8rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    /* 下拉選單與輸入框 */
+    .field-select {
+      width: 100%;
+      height: 2.75rem;
+      background: #ffffff;
+      border: 1px solid #d1d5db;
+      border-radius: var(--radius-sm);
+      padding: 0 2.2rem 0 0.75rem;
+      font-size: 0.92rem;
+      color: #1f2937;
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='%236b7280' viewBox='0 0 20 20'%3E%3Cpath fill-rule='evenodd' d='M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z' clip-rule='evenodd'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 0.6rem center;
+      background-size: 1.2rem;
+      outline: none;
+    }
+    .field-select:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(22, 119, 255, 0.12);
+    }
+
+    /* 步進器控制組 */
+    .stepper-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 2.75rem;
+      background: #ffffff;
+      border: 1px solid #d1d5db;
+      border-radius: var(--radius-sm);
+      padding: 0 0.35rem;
+    }
+    .stepper-btn {
+      width: 2rem;
+      height: 2rem;
+      border-radius: 6px;
+      border: none;
+      background: transparent;
+      color: #374151;
+      font-size: 1.2rem;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .stepper-btn:active {
+      background: #f3f4f6;
+    }
+    .stepper-input {
+      width: 2.6rem;
+      text-align: center;
+      border: none;
+      background: transparent;
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: #111827;
+      outline: none;
+    }
+
+    /* 金額列（參考圖片中的左右水平欄位風格） */
+    .amount-row-box {
+      background: #f8f9fb;
+      border: 1px solid #eef0f4;
+      border-radius: var(--radius-sm);
+      padding: 0.7rem 0.75rem;
+    }
+
+    .amount-input-box {
+      width: 7.2rem;
+      height: 2.45rem;
+      background: #f3f4f6;
+      border: 1px solid #e5e7eb;
+      border-radius: 6px;
+      padding: 0 0.65rem;
+      text-align: right;
+      font-size: 0.95rem;
+      font-weight: 500;
+      color: #111827;
+      outline: none;
+      flex-shrink: 0;
+    }
+    .amount-input-box:focus {
+      background: #ffffff;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px rgba(22, 119, 255, 0.12);
+    }
+
+    .mini-select {
+      height: 2rem;
+      background: #ffffff;
+      border: 1px solid #d1d5db;
+      border-radius: 6px;
+      padding: 0 1.45rem 0 0.45rem;
+      font-size: 0.78rem;
+      color: #374151;
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='%236b7280' viewBox='0 0 20 20'%3E%3Cpath fill-rule='evenodd' d='M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z' clip-rule='evenodd'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 0.3rem center;
+      background-size: 0.9rem;
+      outline: none;
+    }
+
+    .note-input {
+      width: 100%;
+      background: #ffffff;
+      border: 1px solid #e5e7eb;
+      border-radius: 6px;
+      padding: 0.45rem 0.65rem;
+      font-size: 0.82rem;
+      color: #374151;
+      outline: none;
+    }
+    .note-input:focus {
+      border-color: var(--primary);
+    }
+
+    /* 換算提示 */
+    .convert-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      background: #eff6ff;
+      color: #1d4ed8;
+      font-size: 0.74rem;
+      font-weight: 500;
+      padding: 0.25rem 0.55rem;
+      border-radius: 6px;
+      border: 1px solid #bfdbfe;
+    }
+
+    /* 建議下拉 */
+    .suggestions {
+      position: absolute;
+      z-index: 30;
+      width: 100%;
+      margin-top: 0.25rem;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1);
+      max-height: 9.5rem;
+      overflow-y: auto;
+    }
+    .suggestion-item {
+      padding: 0.55rem 0.75rem;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+    .suggestion-item:hover {
+      background: #eff6ff;
+    }
+
+    /* 新增案件類型按鈕 */
+    .add-group-btn {
+      width: 100%;
+      border: 1.5px dashed #93c5fd;
+      background: #ffffff;
+      color: var(--primary);
+      border-radius: var(--radius);
+      padding: 0.85rem;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .add-group-btn:hover {
+      background: #eff6ff;
+    }
+
+    /* 底部固定主按鈕 */
+    .bottom-bar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      max-width: 30rem;
+      margin: 0 auto;
+      padding: 0.7rem 0.85rem calc(0.85rem + env(safe-area-inset-bottom, 0px));
+      background: rgba(244, 246, 249, 0.92);
+      backdrop-filter: blur(8px);
+      z-index: 35;
+    }
+
+    .primary-generate-btn {
+      width: 100%;
+      background: linear-gradient(180deg, #1b78ff 0%, #1260dc 100%);
+      color: #ffffff;
+      font-size: 1.05rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      padding: 0.9rem 1.2rem;
+      border-radius: var(--radius);
+      border: none;
+      box-shadow: 0 6px 16px rgba(22, 119, 255, 0.3);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      cursor: pointer;
+    }
+    .primary-generate-btn:active {
+      transform: scale(0.99);
+    }
+
+    .safe-bottom {
+      padding-bottom: calc(5.4rem + env(safe-area-inset-bottom, 0px));
+    }
+
+    /* Modal */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.5);
+      backdrop-filter: blur(3px);
+      z-index: 50;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+    }
+    @media (min-width: 640px) {
+      .modal-overlay {
+        align-items: center;
+      }
+    }
+    .modal-panel {
+      background: #ffffff;
+      width: 100%;
+      max-width: 30rem;
+      border-radius: 18px 18px 0 0;
+      padding: 1.25rem;
+      max-height: 85vh;
+      overflow-y: auto;
+      box-shadow: 0 20px 30px rgba(0, 0, 0, 0.15);
+    }
+    @media (min-width: 640px) {
+      .modal-panel {
+        border-radius: 18px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="max-w-md mx-auto min-h-screen bg-[#f4f6f9]" x-data="formApp()">
+
+    <!-- 頂部藍色標題列 -->
+    <div class="top-nav">
+      <!-- button type="button" @click="handleBack()" class="nav-back-btn" aria-label="返回"-->
+        <!--svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"-->
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
+        </svg>
+      </button>
+      <h1 class="text-lg font-bold tracking-wide text-center flex-1">後勤情況匯報</h1>
+
+
+    </div>
+
+    <!-- 總宗數 / 總金額 雙欄看板 -->
+    <div class="summary-card">
+      <div class="flex flex-col items-center justify-center px-2">
+        <div class="text-sm font-medium text-gray-600 mb-1.5">總宗數</div>
+        <div class="flex items-baseline gap-1">
+          <span class="summary-num-orange text-4xl" x-text="totalCount"></span>
+          <span class="text-xs text-gray-600 font-medium">宗</span>
+        </div>
+      </div>
+
+      <div class="summary-divider"></div>
+
+      <div class="flex flex-col items-center justify-center px-2">
+        <div class="text-sm font-medium text-gray-600 mb-1.5">總金額</div>
+        <div class="flex items-baseline gap-1">
+          <span class="summary-num-orange text-3xl" x-text="'$' + totalLoss.toLocaleString()"></span>
+          <span class="text-xs text-gray-600 font-medium">元</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 主表單區塊 -->
+    <div class="safe-bottom">
+      <template x-for="(group, gIndex) in groups" :key="group.id">
+        <div class="section-card">
+
+          <!-- 卡片標題列：編號 + 案件類型 + 刪除 -->
+          <div class="flex items-center justify-between mb-3">
+            <div class="flex items-center gap-2">
+              <span class="badge-num" x-text="gIndex + 1"></span>
+              <span class="text-base font-bold text-gray-900">案件類型</span>
+            </div>
+            <button type="button" @click="removeGroup(gIndex)"
+                    class="text-xs font-medium text-red-500 hover:text-red-600 px-2 py-1 rounded">
+              刪除
+            </button>
+          </div>
+
+          <!-- 第一排：選擇案件類型（左）＋ 選擇宗數（右） -->
+          <div class="grid grid-cols-12 gap-2.5 items-end mb-4">
+            <div class="col-span-7">
+              <select x-model="group.type" @change="updateAmounts(gIndex)" class="field-select">
+                <option value="">選擇案件類型</option>
+                <option value="公檢法電詐">公檢法電詐</option>
+                <option value="假客服電詐">假客服電詐</option>
+                <option value="猜猜我是誰">猜猜我是誰</option>
+                <option value="訂貨詐騙">訂貨詐騙</option>
+                <option value="網戀詐騙">網戀詐騙</option>
+                <option value="投資詐騙">投資詐騙</option>
+                <option value="網購詐騙">網購詐騙</option>
+                <option value="門票詐騙">門票詐騙</option>
+                <option value="裸聊勒索">裸聊勒索</option>
+                <option value="假援交詐騙">假援交詐騙</option>
+                <option value="釣魚短訊">釣魚短訊</option>
+                <option value="網詐(其他)">網詐(其他)</option>
+                <option value="其他">其他</option>
+
+              </select>
+            </div>
+
+            <div class="col-span-5">
+              <div class="text-xs font-medium text-gray-700 mb-1">選擇宗數</div>
+              <div class="stepper-box">
+                <button type="button" @click="changeCount(gIndex, -1)" class="stepper-btn">−</button>
+                <input type="number" x-model.number="group.count" min="1" max="50"
+                       @input="updateAmounts(gIndex)"
+                       class="stepper-input">
+                <button type="button" @click="changeCount(gIndex, 1)" class="stepper-btn">＋</button>
+              </div>
+            </div>
+          </div>
+
+
+
+          <!-- 未選擇類型或宗數時，顯示靜態提示列（貼近參考圖視覺） -->
+          <template x-if="!group.type || !group.count">
+            <div class="space-y-2.5">
+
+
+
+
+
+
+
+
+              <template x-for="placeholder in [
+
+
+
+
+              ]" :key="placeholder.title">
+                <div class="amount-row-box flex items-center justify-between gap-2 opacity-75">
+                  <div class="min-w-0">
+                    <div class="text-sm font-bold text-gray-800 truncate" x-text="placeholder.title"></div>
+                    <div class="text-xs text-gray-400 truncate" x-text="placeholder.sub"></div>
+                  </div>
+                  <div class="flex items-center gap-2 flex-shrink-0">
+                    <span class="text-sm font-medium text-gray-600">777元</span>
+                    <div class="amount-input-box flex items-center justify-end text-gray-400">0</div>
+                  </div>
+                </div>
+              </template>
+            </div>
+          </template>
+
+          <!-- 已選擇類型與宗數時，顯示每宗的金額、幣別、換算與備註 -->
+          <div x-show="group.type && group.count > 0" class="space-y-2.5" x-transition>
+            <template x-for="(item, aIndex) in group.amounts" :key="aIndex">
+              <div class="amount-row-box space-y-2">
+                <!-- 主水平列：左邊第幾宗/幣別，右邊單位 + 金額輸入框 -->
+                <div class="flex items-center justify-between gap-2">
+                  <div class="min-w-0 flex-1">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                      <span class="text-sm font-bold text-gray-800">
+
+
+                        第 <span x-text="aIndex + 1"></span> 宗
+                      </span>
+                      <select x-model="item.currency" class="mini-select">
+                        <option value="澳門元">澳門元</option>
+                        <option value="港幣">港幣</option>
+                        <option value="人民幣">人民幣</option>
+                        <option value="美元">美元</option>
+                        <option value="歐元">歐元</option>
+                        <option value="其他">其他</option>
+                      </select>
+                    </div>
+           <div class="text-xs text-gray-400 truncate mt-0.5" x-text=""></div>    <!--空白或 0 為無損失-->
+                  </div>
+
+
+                  <div class="flex items-center gap-2 flex-shrink-0">
+
+
+                    <input type="number" x-model.number="item.value"
+                           placeholder="0"
+                           class="amount-input-box">
+                  </div>
+                </div>
+
+                <!-- 自訂貨幣輸入與建議 -->
+                <div x-show="item.currency === '其他'" class="relative" @click.outside="item.showSuggestions = false">
+                  <input type="text"
+                         x-model="item.customCurrency"
+                         @input="filterCurrencySuggestions(item)"
+                         @focus="filterCurrencySuggestions(item); item.showSuggestions = true"
+                         class="note-input border-blue-300"
+                         placeholder="輸入貨幣名稱（如：日元、USD、TWD）">
+                  <div x-show="item.showSuggestions && item.suggestions.length > 0" class="suggestions">
+                    <template x-for="(sug, sIndex) in item.suggestions" :key="sIndex">
+                      <div @click="selectSuggestion(item, sug)" class="suggestion-item" x-text="sug"></div>
+                    </template>
+                  </div>
+                </div>
+
+                <!-- 自動換算澳門元徽章 -->
+                <div x-show="hasAmount(item) && item.currency !== '澳門元'" class="convert-badge">
+                  <span>約</span>
+                  <span class="font-semibold" x-text="formatMop(getMopAmount(item))"></span>
+                  <span>澳門元</span>
+                  <span class="text-blue-500/80 text-[0.68rem]" x-show="getRateInfo(item)" x-text="'· ' + getRateInfo(item)"></span>
+                </div>
+
+                <!-- 備註欄位 -->
+                <input type="text" x-model="item.note" class="note-input" placeholder="備註（選填）">
+              </div>
+            </template>
+          </div>
+
+        </div>
+      </template>
+
+      <!-- 新增案件類型按鈕 -->
+      <div class="px-[0.85rem]">
+        <button type="button" @click="addGroup" class="add-group-btn">
+          ＋ 新增案件類型
+        </button>
+      </div>
+    </div>
+
+    <!-- 底部固定「生成結果」按鈕 -->
+    <div class="bottom-bar">
+      <button type="button" @click="generateText" class="primary-generate-btn">
+        <span>生成結果</span>
+        <svg class="w-5 h-5 absolute right-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+        </svg>
+      </button>
+    </div>
+
+
+
+    <!-- 文案結果 Modal -->
+    <div x-show="showResult" x-cloak class="modal-overlay" @click.self="showResult = false">
+      <div class="modal-panel" @click.stop>
+        <div class="flex justify-between items-center mb-3">
+          <h2 class="font-bold text-lg text-gray-800">後勤案發情況</h2>
+          <button type="button" @click="showResult = false"
+                  class="w-8 h-8 rounded-full bg-gray-100 text-gray-500 flex items-center justify-center text-xl leading-none">×</button>
+        </div>
+        <textarea x-model="resultText" rows="13"
+                  class="w-full border border-gray-200 rounded-xl p-3 text-sm mb-4 bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-200 resize-none leading-relaxed"
+                  readonly></textarea>
+        <button type="button" @click="copyText" class="primary-generate-btn py-3 text-sm">
+          <span>複製結果</span>
+        </button>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    function formApp() {
+      return {
+        groups: [],
+        showResult: false,
+        showInfo: false,
+        resultText: '',
+        rates: {},
+        ratesLoaded: false,
+        ratesStatus: '正在載入匯率…',
+        ratesDate: '',
+
+        currencyList: [
+          '日元', 'JPY', '日圓',
+          '韓元', 'KRW', '韓圜',
+          '台幣', 'TWD', '新台幣',
+          '新加坡元', 'SGD',
+          '泰銖', 'THB',
+          '英鎊', 'GBP',
+          '澳元', 'AUD', '澳幣',
+          '加幣', 'CAD',
+          '瑞士法郎', 'CHF',
+          '印度盧比', 'INR',
+          '越南盾', 'VND',
+          '印尼盾', 'IDR',
+          '馬幣', 'MYR', '令吉',
+          '菲律賓披索', 'PHP',
+          '新西蘭元', 'NZD',
+          '俄羅斯盧布', 'RUB',
+          '巴西雷亞爾', 'BRL',
+          '南非蘭特', 'ZAR',
+          '比特幣', 'BTC',
+          '以太幣', 'ETH'
+        ],
+
+        currencyCodeMap: {
+          '澳門元': 'MOP',
+          '港幣': 'HKD', '港元': 'HKD', 'HKD': 'HKD',
+          '人民幣': 'CNY', 'CNY': 'CNY', 'RMB': 'CNY',
+          '美元': 'USD', 'USD': 'USD', '美金': 'USD',
+          '歐元': 'EUR', 'EUR': 'EUR',
+          '日元': 'JPY', '日圓': 'JPY', 'JPY': 'JPY',
+          '韓元': 'KRW', '韓圜': 'KRW', 'KRW': 'KRW',
+          '台幣': 'TWD', '新台幣': 'TWD', 'TWD': 'TWD',
+          '新加坡元': 'SGD', 'SGD': 'SGD',
+          '泰銖': 'THB', 'THB': 'THB',
+          '英鎊': 'GBP', 'GBP': 'GBP',
+          '澳元': 'AUD', '澳幣': 'AUD', 'AUD': 'AUD',
+          '加幣': 'CAD', 'CAD': 'CAD',
+          '瑞士法郎': 'CHF', 'CHF': 'CHF',
+          '印度盧比': 'INR', 'INR': 'INR',
+          '越南盾': 'VND', 'VND': 'VND',
+          '印尼盾': 'IDR', 'IDR': 'IDR',
+          '馬幣': 'MYR', '令吉': 'MYR', 'MYR': 'MYR',
+          '菲律賓披索': 'PHP', 'PHP': 'PHP',
+          '新西蘭元': 'NZD', 'NZD': 'NZD',
+          '俄羅斯盧布': 'RUB', 'RUB': 'RUB',
+          '巴西雷亞爾': 'BRL', 'BRL': 'BRL',
+          '南非蘭特': 'ZAR', 'ZAR': 'ZAR',
+          '比特幣': 'BTC', 'BTC': 'BTC',
+          '以太幣': 'ETH', 'ETH': 'ETH'
+        },
+
+        fallbackRates: {
+          HKD: 0.971, CNY: 0.826, USD: 0.124, EUR: 0.113,
+          JPY: 19.79, KRW: 165.5, TWD: 4.09, SGD: 0.16,
+          THB: 4.21, GBP: 0.0947, AUD: 0.187, CAD: 0.177,
+          CHF: 0.104, INR: 11.53, VND: 3200, IDR: 2270,
+          MYR: 0.511, PHP: 7.9, NZD: 0.227, RUB: 10.19,
+          BRL: 0.687, ZAR: 2.15
+        },
+
+        init() {
+          this.addGroup();
+          this.fetchRates();
+        },
+
+        handleBack() {
+          if (window.history.length > 1) {
+            window.history.back();
+          }
+        },
+
+        async fetchRates() {
+          this.ratesStatus = '正在載入匯率…';
+          try {
+            const res = await fetch('https://api.exchangerate-api.com/v4/latest/MOP');
+            if (!res.ok) throw new Error('API 回應異常');
+            const data = await res.json();
+            this.rates = data.rates || {};
+            this.ratesLoaded = true;
+            this.ratesDate = data.date || '';
+            this.ratesStatus = `匯率已更新（${this.ratesDate}）`;
+          } catch (e) {
+            console.warn('匯率載入失敗，使用後備匯率', e);
+            this.rates = { ...this.fallbackRates };
+            this.ratesLoaded = true;
+            this.ratesStatus = '匯率載入失敗，已使用後備參考匯率';
+          }
+        },
+
+        get totalCount() {
+          return this.groups.reduce((sum, g) => {
+            if (!g.type) return sum;
+            return sum + (Number(g.count) || 0);
+          }, 0);
+        },
+
+        get totalAmountText() {
+          const total = this.totalLoss;
+          return '$' + total.toLocaleString() + ' 澳門元';
+        },
+
+        get totalLoss() {
+          return this.groups.reduce((sum, g) => {
+            return sum + g.amounts.reduce((s, item) => {
+              return s + (this.hasAmount(item) ? this.getMopAmount(item) : 0);
+            }, 0);
+          }, 0);
+        },
+
+        addGroup() {
+          this.groups.push({
+            id: Date.now() + Math.random(),
+            type: '',
+            count: 1,
+            amounts: [{
+              value: null,
+              currency: '澳門元',
+              customCurrency: '',
+              note: '',
+              suggestions: [],
+              showSuggestions: false
+            }]
+          });
+        },
+
+        removeGroup(index) {
+          this.groups.splice(index, 1);
+          if (this.groups.length === 0) this.addGroup();
+        },
+
+        changeCount(gIndex, delta) {
+          let newCount = (this.groups[gIndex].count || 1) + delta;
+          if (newCount < 1) newCount = 1;
+          if (newCount > 50) newCount = 50;
+          this.groups[gIndex].count = newCount;
+          this.updateAmounts(gIndex);
+        },
+
+        updateAmounts(gIndex) {
+          const group = this.groups[gIndex];
+          const count = Number(group.count) || 1;
+          const current = group.amounts.length;
+
+          if (count > current) {
+            for (let i = current; i < count; i++) {
+              group.amounts.push({
+                value: null,
+                currency: '澳門元',
+                customCurrency: '',
+                note: '',
+                suggestions: [],
+                showSuggestions: false
+              });
+            }
+          } else if (count < current) {
+            group.amounts = group.amounts.slice(0, count);
+          }
+        },
+
+        hasAmount(item) {
+          return item.value !== null && item.value !== '' && !isNaN(item.value) && Number(item.value) > 0;
+        },
+
+        filterCurrencySuggestions(item) {
+          const keyword = (item.customCurrency || '').trim().toLowerCase();
+          if (!keyword) {
+            item.suggestions = [];
+            return;
+          }
+          item.suggestions = this.currencyList.filter(c =>
+            c.toLowerCase().startsWith(keyword) || c.toLowerCase().includes(keyword)
+          ).slice(0, 8);
+          item.showSuggestions = true;
+        },
+
+        selectSuggestion(item, sug) {
+          item.customCurrency = sug;
+          item.showSuggestions = false;
+        },
+
+        getCurrencyName(item) {
+          if (item.currency === '其他') {
+            return item.customCurrency || '其他貨幣';
+          }
+          return item.currency;
+        },
+
+        resolveCurrencyCode(item) {
+          if (item.currency === '澳門元') return 'MOP';
+          if (item.currency !== '其他') {
+            return this.currencyCodeMap[item.currency] || null;
+          }
+          const raw = (item.customCurrency || '').trim();
+          if (!raw) return null;
+          if (this.currencyCodeMap[raw]) return this.currencyCodeMap[raw];
+          const upper = raw.toUpperCase();
+          if (this.currencyCodeMap[upper]) return this.currencyCodeMap[upper];
+          const knownCodes = Object.values(this.currencyCodeMap);
+          if (knownCodes.includes(upper)) return upper;
+          return null;
+        },
+
+        getRateToMop(code) {
+          if (!code || code === 'MOP') return 1;
+          const rate = this.rates[code];
+          if (rate && rate > 0) return rate;
+          const fb = this.fallbackRates[code];
+          return fb && fb > 0 ? fb : null;
+        },
+
+        getMopAmount(item) {
+          if (!this.hasAmount(item)) return 0;
+          const amount = Number(item.value);
+          if (item.currency === '澳門元') return Math.round(amount);
+          const code = this.resolveCurrencyCode(item);
+          if (!code) return 0;
+          const rate = this.getRateToMop(code);
+          if (!rate) return 0;
+          return Math.round(amount / rate);
+        },
+
+        formatMop(val) {
+          return '$' + Math.round(Number(val)).toLocaleString();
+        },
+
+        getRateInfo(item) {
+          const code = this.resolveCurrencyCode(item);
+          if (!code || code === 'MOP') return '';
+          const rate = this.getRateToMop(code);
+          if (!rate) return '無法換算';
+          const mopPerUnit = 1 / rate;
+          return `1 ${code} ≈ ${mopPerUnit.toFixed(4)} MOP`;
+        },
+
+        generateText() {
+          let lines = [];
+          let hasData = false;
+
+          this.groups.forEach(g => {
+            if (!g.type || !g.count) return;
+            const items = g.amounts;
+            if (items.length === 0) return;
+            hasData = true;
+            const count = items.length;
+
+            if (count === 1) {
+              const item = items[0];
+              let line = `【${g.type}】1 宗，`;
+              if (this.hasAmount(item)) {
+                const mop = this.getMopAmount(item);
+                const displayVal = Math.round(Number(item.value)).toLocaleString();
+                if (item.currency === '澳門元') {
+                  line += `損失 ${displayVal} 澳門元`;
+                } else {
+                  line += `損失 ${displayVal} ${this.getCurrencyName(item)}（約 ${this.formatMop(mop)} 澳門元）`;
+                }
+              } else {
+                line += `沒有損失`;
+              }
+              if (item.note) line += `（${item.note}）`;
+              lines.push(line);
+            } else {
+              const subtotalMop = items.reduce((s, item) => s + (this.hasAmount(item) ? this.getMopAmount(item) : 0), 0);
+              lines.push(`【${g.type}】共 ${count} 宗，損失合計 ${this.formatMop(subtotalMop)} 澳門元`);
+
+              items.forEach((item, i) => {
+                let detail = ` • 第 ${i + 1} 宗：`;
+                if (this.hasAmount(item)) {
+                  const mop = this.getMopAmount(item);
+                  const displayVal = Math.round(Number(item.value)).toLocaleString();
+                  if (item.currency === '澳門元') {
+                    detail += `$${displayVal} 澳門元`;
+                  } else {
+                    detail += `$${displayVal} ${this.getCurrencyName(item)}（約 ${this.formatMop(mop)} 澳門元）`;
+                  }
+                } else {
+                  detail += `沒有損失`;
+                }
+                if (item.note) detail += `（${item.note}）`;
+                lines.push(detail);
+              });
+            }
+            lines.push('');
+          });
+
+const now = new Date();
+const todayStr = `${now.getFullYear()}/${now.getMonth() + 1}/${now.getDate()}`;
+
+if (!hasData) {
+  this.resultText = `截至${todayStr} 20H00，後勤情況如下：\n共 0 宗\n\n`;
+} else {
+  const totalMop = this.totalLoss;
+  this.resultText = `截至${todayStr} 20H00，後勤情況如下：\n共 ${this.totalCount} 宗，總損失：${this.formatMop(totalMop)} 澳門元\n\n${lines.join('\n')}`;
+}
+this.showResult = true;
+        },
+
+        copyText() {
+          navigator.clipboard.writeText(this.resultText).then(() => {
+            alert('已複製到剪貼簿');
+          });
+        }
+      }
+    }
+  </script>
+</body>
+</html>
